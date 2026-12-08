@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>متابعة النطاقات والمحافظات للنشاط الطلابي</title>
+<meta name="description" content="منصة متابعة التسجيل الأسبوعي لأخصائيي ورواد النشاط الطلابي.">
+<meta name="theme-color" content="#0e8a86">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="النشاط الطلابي">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="icon" type="image/png" href="assets/icon-64.png">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@500;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="root"><div class="boot"><img src="assets/logo.png" alt="وزارة التعليم"><div class="spin"></div></div></div>
+<div class="ov" id="ov" hidden role="dialog" aria-modal="true"><div class="modal" id="modal"></div></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script type="module" src="js/app.js"></script>
+<script>
+setTimeout(function(){var b=document.querySelector('#root .boot');if(b){b.innerHTML='<img src="assets/logo.png" alt=""><p style="color:#5b6f73;text-align:center;max-width:32ch;margin:0">تعذر تحميل الموقع. تأكد من اتصال الإنترنت ثم حدّث الصفحة.</p>'}},15000);
+</script>
+</body>
+</html>

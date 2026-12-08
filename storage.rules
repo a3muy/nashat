@@ -1,0 +1,30 @@
+rules_version = '2';
+// =====================================================================
+//  قواعد أمان رفع الملفات — متابعة النطاقات والمحافظات للنشاط الطلابي
+//  الصقها كاملة في: Firebase Console ← Storage ← Rules ← Publish
+// =====================================================================
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isAdmin() {
+      return request.auth != null
+        && firestore.exists(/databases/(default)/documents/admins/$(request.auth.uid));
+    }
+    function ownsPhone(phone) {
+      return request.auth != null
+        && firestore.get(/databases/(default)/documents/profiles/$(phone)).data.uid == request.auth.uid;
+    }
+    function approved(phone) {
+      return ownsPhone(phone)
+        && firestore.get(/databases/(default)/documents/profiles/$(phone)).data.status == 'approved';
+    }
+
+    // ملفات التسجيل الأسبوعي: subs/{رقم الجوال}/{الأسبوع}/{الملف}
+    match /subs/{phone}/{week}/{file} {
+      allow read: if isAdmin() || ownsPhone(phone);
+      allow create, update: if approved(phone)
+        && request.resource.size < 20 * 1024 * 1024
+        && (request.resource.contentType.matches('image/.*') || request.resource.contentType == 'application/pdf');
+      allow delete: if isAdmin();
+    }
+  }
+}

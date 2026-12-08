@@ -1,0 +1,113 @@
+rules_version = '2';
+// =====================================================================
+//  قواعد أمان قاعدة البيانات — متابعة النطاقات والمحافظات للنشاط الطلابي
+//  الصقها كاملة في: Firebase Console ← Firestore Database ← Rules ← Publish
+// =====================================================================
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function setupPath() { return /databases/$(database)/documents/nashat_meta/setup; }
+    function adminPath(uid) { return /databases/$(database)/documents/admins/$(uid); }
+    function profilePath(phone) { return /databases/$(database)/documents/profiles/$(phone); }
+    function phonePath(phone) { return /databases/$(database)/documents/phones/$(phone); }
+    function resetPath(phone) { return /databases/$(database)/documents/resets/$(phone); }
+    function isAdmin() { return signedIn() && exists(adminPath(request.auth.uid)); }
+    function ownsPhone(phone) { return signedIn() && exists(profilePath(phone)) && get(profilePath(phone)).data.uid == request.auth.uid; }
+    function approved(phone) { return ownsPhone(phone) && get(profilePath(phone)).data.status == 'approved'; }
+    function onlyChanged(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
+    function synthEmail(phone, ver) { return phone + '.v' + string(ver) + '@nashat.app'; }
+    function validPhone(phone) { return phone.matches('05[0-9]{8}'); }
+
+    // الإعداد الأول: يُنشأ مرة وحدة فقط مع حساب المشرف
+    match /nashat_meta/setup {
+      allow get: if true;
+      allow create: if signedIn() && !exists(setupPath()) && request.resource.data.by == request.auth.uid;
+    }
+
+    // حساب المشرف (واحد فقط)
+    match /admins/{uid} {
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      allow create: if signedIn() && request.auth.uid == uid && !exists(setupPath()) && existsAfter(setupPath());
+      allow update: if isAdmin() && request.auth.uid == uid && onlyChanged(['name']);
+    }
+
+    // ربط رقم الجوال بحساب الدخول (يُقرأ عند تسجيل الدخول فقط)
+    match /phones/{phone} {
+      allow get: if true;
+      allow list: if isAdmin();
+      // تسجيل جديد
+      allow create: if signedIn() && validPhone(phone)
+        && request.resource.data.email == request.auth.token.email
+        && (request.resource.data.email == synthEmail(phone, request.resource.data.ver)
+            || existsAfter(adminPath(request.auth.uid)));
+      allow update: if isAdmin()
+        // إعادة التسجيل بعد حذف الحساب أو رفضه
+        || (signedIn() && resource.data.get('deleted', false) == true
+            && request.resource.data.ver == resource.data.ver + 1
+            && request.resource.data.email == request.auth.token.email
+            && request.resource.data.email == synthEmail(phone, request.resource.data.ver))
+        // استعادة كلمة المرور برمز من المشرف
+        || (signedIn() && request.resource.data.email == request.auth.token.email
+            && request.resource.data.email == synthEmail(phone, request.resource.data.ver)
+            && getAfter(profilePath(phone)).data.uid == request.auth.uid
+            && getAfter(profilePath(phone)).data.ver == request.resource.data.ver);
+      allow delete: if isAdmin();
+    }
+
+    match /profiles/{phone} {
+      allow read: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow create: if signedIn() && validPhone(phone)
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.phone == phone
+        && request.resource.data.status == 'pending'
+        && request.resource.data.role in ['specialist', 'leader']
+        && request.auth.token.email == synthEmail(phone, request.resource.data.ver)
+        && getAfter(phonePath(phone)).data.ver == request.resource.data.ver;
+      allow update: if isAdmin()
+        // صاحب الحساب يعدّل بياناته (بدون الصفة والجوال والحالة)
+        || (signedIn() && resource.data.uid == request.auth.uid
+            && onlyChanged(['name', 'schoolName', 'ministryNo', 'principalName', 'principalPhone',
+                            'leaderAssigned', 'leaderName', 'leaderPhone', 'updatedAt']))
+        // استعادة كلمة المرور: الرمز لازم يطابق الرمز اللي أنشأه المشرف
+        || (signedIn() && exists(resetPath(phone))
+            && request.resource.data.uid == request.auth.uid
+            && onlyChanged(['uid', 'ver', 'resetCode'])
+            && request.resource.data.ver == get(resetPath(phone)).data.ver
+            && request.resource.data.resetCode == get(resetPath(phone)).data.code
+            && request.auth.token.email == synthEmail(phone, request.resource.data.ver));
+      allow delete: if isAdmin();
+
+      // التسجيل الأسبوعي
+      match /subs/{weekId} {
+        allow read: if isAdmin() || ownsPhone(phone);
+        allow create, update: if approved(phone)
+          && request.resource.data.phone == phone && request.resource.data.week == weekId;
+        allow delete: if isAdmin();
+      }
+    }
+
+    // المشرف يقرأ كل التسجيلات الأسبوعية دفعة وحدة
+    match /{path=**}/subs/{weekId} {
+      allow read: if isAdmin();
+    }
+
+    // طلبات «نسيت كلمة المرور» (بدون تسجيل دخول)
+    match /resetRequests/{phone} {
+      allow create, update: if validPhone(phone) && request.resource.data.phone == phone
+        && request.resource.data.keys().hasOnly(['phone', 'at']);
+      allow read, delete: if isAdmin();
+    }
+
+    // رموز الاستعادة: المشرف فقط
+    match /resets/{phone} {
+      allow read, write: if isAdmin();
+    }
+
+    // الأسابيع الدراسية
+    match /settings/{id} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+  }
+}
