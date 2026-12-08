@@ -117,7 +117,7 @@ const ST={user:null,role:null,me:null,phone:null,weeks:[]};
 let page=null,PD={},menuOpen=false,busyAuth=false;
 const PREF={theme:null};
 try{Object.assign(PREF,JSON.parse(localStorage.getItem('nashat-pref'))||{})}catch(e){}
-function applyPref(){const r=document.documentElement;PREF.theme?r.setAttribute('data-theme',PREF.theme):r.removeAttribute('data-theme');try{localStorage.setItem('nashat-pref',JSON.stringify(PREF))}catch(e){}}
+function applyPref(){const r=document.documentElement;PREF.theme==='light'?r.setAttribute('data-theme','light'):r.removeAttribute('data-theme');try{localStorage.setItem('nashat-pref',JSON.stringify(PREF))}catch(e){}}
 applyPref();
 
 function errMsg(e){
@@ -146,8 +146,8 @@ const quiet=p=>Promise.resolve(p).catch(()=>{});
 /* ================================================================== */
 let AV={view:'home',role:null,tab:'login',err:'',setupAvail:false};
 let REG=null;
-const authShell=inner=>`<div class="auth"><div class="auth-head"><div class="top-in">${brand()}</div></div><div class="auth-body"><div class="lcard">${inner}</div></div></div>`;
-const brand=()=>`<div class="brand"><img src="assets/logo.png" alt="وزارة التعليم"><div><b>متابعة النطاقات والمحافظات للنشاط الطلابي</b><small>وزارة التعليم</small></div></div>`;
+const authShell=inner=>`<div class="auth"><div class="auth-body"><div class="lcard">${inner.includes('class="hero"')?'':'<div class="auth-mini"><img src="assets/logo.png" alt="وزارة التعليم"></div>'}${inner}</div></div></div>`;
+const brand=()=>`<div class="brand"><img src="assets/logo.png" alt="وزارة التعليم"><div class="bt"><b>متابعة النطاقات والمحافظات</b><small>للنشاط الطلابي</small></div></div>`;
 const errBox=()=>AV.err?`<div class="err">${esc(AV.err)}</div>`:'';
 function setAV(o){Object.assign(AV,o);renderAuth()}
 
@@ -161,7 +161,7 @@ async function renderAuth(){
   const r=AV.role;
   $('#root').innerHTML=authShell(`
    <div class="hero"><img src="assets/logo.png" alt="وزارة التعليم"><h1>متابعة النطاقات والمحافظات للنشاط الطلابي</h1><p>اختر صفتك للمتابعة</p></div>
-   <div class="roles"><button class="role" data-role="specialist" aria-pressed="${r==='specialist'}">${ic('spec')}أخصائي نشاط</button><button class="role" data-role="leader" aria-pressed="${r==='leader'}">${ic('lead')}رائد نشاط</button></div>
+   <div class="roles"><button class="role" data-role="specialist" aria-pressed="${r==='specialist'}"><span class="ri">${ic('spec')}</span>أخصائي نشاط</button><button class="role" data-role="leader" aria-pressed="${r==='leader'}"><span class="ri">${ic('lead')}</span>رائد نشاط</button></div>
    ${r?`<div class="panel"><div class="panel-b" style="display:flex;flex-direction:column;gap:14px">
     <div class="tabs2"><button data-tab="login" aria-pressed="${AV.tab==='login'}">تسجيل الدخول</button><button data-tab="new" aria-pressed="${AV.tab==='new'}">حساب جديد</button></div>
     ${errBox()}
@@ -179,7 +179,7 @@ async function renderAuth(){
   const gs=$('#goSetup');if(gs)gs.onclick=()=>setAV({view:'setup',err:''});
   const sr=$('#startReg');if(sr)sr.onclick=()=>{REG={role:r,step:1,leaderAssigned:null};setAV({view:'register',err:''})};
   const fg=$('#forgot');if(fg)fg.onclick=()=>setAV({view:'forgot',err:''});
-  if(r==='admin'){$$('.role').forEach(x=>x.setAttribute('aria-pressed','false'));const t=$('.tabs2');if(t)t.outerHTML=`<div style="font-weight:700;font-family:var(--display);font-size:17px">دخول ${ADMIN_TITLE}</div>`}
+  if(r==='admin'){$$('.role').forEach(x=>x.setAttribute('aria-pressed','false'));const t=$('.tabs2');if(t)t.outerHTML=`<div style="font-family:var(--ruqaa);font-weight:700;font-size:24px">دخول ${ADMIN_TITLE}</div>`}
   const lf=$('#lf');if(lf)lf.onsubmit=async e=>{
     e.preventDefault();const b=$('#l-b');b.disabled=true;b.textContent='جاري الدخول...';AV.err='';
     try{
@@ -388,15 +388,18 @@ async function render(){
   const keys=navOf().map(n=>n[0]);
   if(!keys.includes(page)&&!['week','member'].includes(page)){const h=location.hash.slice(1);page=keys.includes(h)?h:keys[0]}
   const isA=ST.role==='admin',me=ST.me,tot=Object.values(BADGES).reduce((a,b)=>a+b,0);
-  $('#root').innerHTML=`<header class="top"><div class="top-in">
-    <div class="menuwrap"><button class="iconbtn" id="menuBtn" aria-label="القائمة" aria-expanded="${menuOpen}">${ic('dots')}${tot?`<span class="dot">${ar(tot)}</span>`:''}</button>
-     ${menuOpen?`<div class="dropdown" role="menu"><div class="who"><b>${esc(me.name)}</b><small>${isA?ADMIN_TITLE:ROLE[me.role]+' · '+esc(me.schoolName)}</small></div>
-      ${navOf().map(([k,i,t])=>`<button class="dd ${k===page||(k==='weekly'&&page==='week')||(k==='dash'&&page==='member')?'on':''}" data-k="${k}" role="menuitem">${ic(i)}<span>${t}</span>${BADGES[k]?`<span class="cnt">${ar(BADGES[k])}</span>`:''}</button>`).join('')}
-      <div class="dd-sep"></div><button class="dd out" id="logout" role="menuitem">${ic('out')}تسجيل الخروج</button></div>`:''}</div>
-    ${brand()}<span class="sp"></span>
-   </div></header>
-   <main id="page" class="${isA&&page!=='me'&&page!=='settings'?'wide':'narrow'}"><div class="loading"><div class="spin"></div></div></main>`;
-  $('#menuBtn').onclick=e=>{e.stopPropagation();menuOpen=!menuOpen;render()};
+  $('#root').innerHTML=`<div class="shell ${menuOpen?'open':''}" id="shell"><header class="top"><div class="top-in">
+    <button class="burger" id="menuBtn" aria-label="القائمة" aria-expanded="${menuOpen}"><span></span>${tot?`<span class="dot">${ar(tot)}</span>`:''}</button>
+    ${brand()}<span class="sp"></span></div></header>
+   <div class="scrim" id="scrim"></div>
+   <aside class="drawer" aria-label="القائمة"><div class="dr-head"><button class="dr-close" id="drClose" aria-label="إغلاق">×</button><img src="assets/logo-white.png" alt="وزارة التعليم">
+     <div class="dr-who"><b>${esc(me.name)}</b><small>${isA?ADMIN_TITLE:ROLE[me.role]+' · '+esc(me.schoolName)}</small></div></div>
+    <nav class="dr-nav">${navOf().map(([k,i,t])=>`<button class="dd ${k===page||(k==='weekly'&&page==='week')||(k==='dash'&&page==='member')?'on':''}" data-k="${k}">${ic(i)}<span>${t}</span>${BADGES[k]?`<span class="cnt">${ar(BADGES[k])}</span>`:''}</button>`).join('')}</nav>
+    <div class="dr-foot"><button class="dd out" id="logout">${ic('out')}تسجيل الخروج</button></div></aside>
+   <main id="page" class="${isA&&page!=='me'&&page!=='settings'?'wide':'narrow'}"><div class="loading"><div class="spin"></div></div></main></div>`;
+  const setMenu=o=>{menuOpen=o;$('#shell').classList.toggle('open',o);$('#menuBtn').setAttribute('aria-expanded',String(o))};
+  $('#menuBtn').onclick=e=>{e.stopPropagation();setMenu(!menuOpen)};
+  $('#scrim').onclick=()=>setMenu(false);$('#drClose').onclick=()=>setMenu(false);
   $$('.dd[data-k]').forEach(b=>b.onclick=()=>go(b.dataset.k));
   const lo=$('#logout');if(lo)lo.onclick=()=>F.signOut(auth);
   await renderPage();
@@ -416,7 +419,7 @@ async function renderPage(){
   }
 }
 const refresh=()=>{PD.__loaded=false;return renderPage()};
-document.addEventListener('click',e=>{if(menuOpen&&!e.target.closest('.menuwrap')){menuOpen=false;const d=$('.dropdown');if(d)d.remove();const b=$('#menuBtn');if(b)b.setAttribute('aria-expanded','false')}});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&menuOpen){menuOpen=false;const sh=$('#shell');if(sh)sh.classList.remove('open')}});
 const head=(t,sub='',acts='')=>`<div class="ph"><div><h1>${t}</h1>${sub?`<div class="sub">${sub}</div>`:''}</div>${acts?`<div class="acts">${acts}</div>`:''}</div>`;
 const kvRows=rows=>`<div class="kv">${rows.filter(Boolean).map(([k,v,ltr])=>`<div>${k}</div><div ${ltr?'dir="ltr" style="text-align:right"':''}>${v}</div>`).join('')}</div>`;
 const telCell=p=>p?`<a href="tel:${esc(p)}" dir="ltr">${esc(p)}</a>`:'—';
@@ -438,8 +441,8 @@ const pMe={
     const due=dueWeeks(),done=due.filter(w=>PD.subs[w.id]?.done).length,cw=currentWeek();
     return head('معلوماتي',`${ROLE[p.role]} · ${esc(p.schoolName)}`,`<button class="btn b-sec" id="edit">تعديل البيانات</button>`)+
     (cw&&!PD.subs[cw.id]?.done?`<div class="banner warn">${ic('alert')}<span>ما سجّلت ${wLabel(cw)} (${wRange(cw)}) للحين. <button class="link" id="goCur">سجّله الحين</button></span></div>`:'')+
-    `<div class="panel"><div class="panel-b"><div class="progress-line"><span>الأسابيع المسجلة حتى الآن</span><b style="color:var(--ink)">${ar(done)} من ${ar(due.length)}</b></div><div class="meter"><i style="width:${pct(done,due.length)}%"></i></div>
-     <button class="btn b-pri" id="goWeekly" style="margin-top:14px;width:100%">${ic('cal')}التسجيل الأسبوعي</button></div></div>
+    `<div class="hero-card"><small>الأسابيع المسجلة حتى الآن</small><div class="big">${ar(done)} <span style="font-size:22px">من ${ar(due.length)}</span></div><div class="meter"><i style="width:${pct(done,due.length)}%"></i></div>
+     <button class="btn" id="goWeekly">${ic('cal')}التسجيل الأسبوعي</button></div>
     <div class="panel"><div class="panel-h"><h2>${ic('user')}البيانات الشخصية</h2></div>${kvRows(profileRows(p))}</div>
     <div class="panel"><div class="panel-h"><h2>${ic('school')}بيانات المدرسة</h2></div>${kvRows(schoolRows(p))}</div>
     <div class="panel"><div class="panel-h"><h2>${ic('lead')}رائد النشاط</h2></div>${kvRows(leaderRows(p))}</div>`;
@@ -507,9 +510,9 @@ const pWeek={
     const att=f=>{const nf=WF.files[f.k],ex=WF.existing[f.k],has=nf||ex;
       const thumb=nf&&nf.type.startsWith('image/')?`<img src="${URL.createObjectURL(nf)}" alt="">`:ex&&ex.type?.startsWith('image/')?`<img src="${esc(ex.url)}" alt="">`:ic(f.kind==='img'?'img':'pdf');
       return `<div class="att ${has?'has':''}" id="att-${f.k}"><span class="ai">${thumb}</span><span class="at"><b>${f.t}</b><small>${nf?esc(nf.name):ex?esc(ex.name):f.h}</small><div class="bar" hidden><i></i></div></span>
-       <span class="att-acts">${ex&&!nf?`<a class="btn sm b-sec" href="${esc(ex.url)}" target="_blank" rel="noopener">${ic('eye')}عرض</a>`:''}<label class="btn sm ${has?'b-sec':'b-pri'}" style="flex-direction:row;cursor:pointer;color:${has?'var(--ink)':'var(--on-acc)'}">${has?'استبدال':'إرفاق'}<input type="file" accept="${f.accept}" data-f="${f.k}" hidden></label></span></div>`};
+       <span class="att-acts">${ex&&!nf?`<a class="btn sm b-sec" href="${esc(ex.url)}" target="_blank" rel="noopener">${ic('eye')}عرض</a>`:''}<label class="btn sm ${has?'b-sec':'b-pri'}" style="flex-direction:row;cursor:pointer;color:${has?'var(--ink)':'#fff'}">${has?'استبدال':'إرفاق'}<input type="file" accept="${f.accept}" data-f="${f.k}" hidden></label></span></div>`};
     return `<button class="back" id="bk">${ic('chevR')}التسجيل الأسبوعي</button>`+
-    head(`${wLabel(w)} · ${TERMS[w.term]}`,`${wRange(w)} · ${hj(w.start)} ${hjy(w.start)}`,sub?.done?'<span class="pill ok" style="font-size:14px;padding:4px 14px">'+ic('check','width="15" height="15"')+' تم تسجيل هذا الأسبوع</span>':'')+
+    head(wLabel(w),`${TERMS[w.term]} · ${wRange(w)} · ${hj(w.start)} ${hjy(w.start)}`,sub?.done?'<span class="pill ok" style="font-size:14px;padding:4px 14px">'+ic('check','width="15" height="15"')+' تم تسجيل هذا الأسبوع</span>':'')+
     `<div class="panel"><div class="panel-b"><div class="files">
       ${att(FIELDS[0])}
       <div class="q" style="padding:6px 2px"><span>تكليف رائد نشاط: هل تم تكليف رائد نشاط؟</span><div class="seg"><button type="button" data-la="yes" aria-pressed="${WF.leaderAssigned===true}">نعم</button><button type="button" data-la="no" aria-pressed="${WF.leaderAssigned===false}">لا</button></div>
@@ -577,15 +580,14 @@ async function submitWeek(){
 /* ---------- الإعدادات ---------- */
 const pSettings={
   view(){
-    const dark=PREF.theme==='dark'||(!PREF.theme&&matchMedia('(prefers-color-scheme: dark)').matches);
-    return head('الإعدادات')+`<div class="panel"><div class="panel-h"><h2>${ic('moon')}المظهر</h2></div><div class="panel-b"><label class="chk" style="flex-direction:row;align-items:center;gap:10px;color:var(--ink);font-size:15px"><input type="checkbox" id="dk" ${dark?'checked':''} style="width:20px;height:20px">الوضع الليلي</label></div></div>
+    return head('الإعدادات')+`<div class="panel"><div class="panel-h"><h2>${ic('moon')}المظهر</h2></div><div class="panel-b"><label class="chk"><input type="checkbox" id="dk" ${PREF.theme==='light'?'checked':''}>الوضع الفاتح</label></div></div>
     <div class="panel"><div class="panel-h"><h2>${ic('info')}أضف الموقع لشاشة الجوال</h2></div><div class="panel-b" style="font-size:14px;line-height:2">
      <b>آيفون (سفاري):</b> اضغط زر المشاركة ⬆️ ثم «إضافة إلى الشاشة الرئيسية».<br><b>أندرويد (كروم):</b> اضغط ⋮ ثم «إضافة إلى الشاشة الرئيسية».<br><b>الكمبيوتر (كروم أو إيدج):</b> اضغط أيقونة التثبيت في شريط العنوان.</div></div>
     <div class="panel"><div class="panel-b"><button class="btn b-dan" id="lo" style="width:100%">${ic('out')}تسجيل الخروج</button></div></div>
     <div class="note" style="margin-top:14px">نسيت كلمة المرور؟ سجّل خروج واضغط «نسيت كلمة المرور» في صفحة الدخول.</div>`;
   },
   bind(){
-    $('#dk').onchange=e=>{PREF.theme=e.target.checked?'dark':'light';applyPref()};
+    $('#dk').onchange=e=>{PREF.theme=e.target.checked?'light':null;applyPref()};
     $('#lo').onclick=()=>F.signOut(auth);
   }
 };
